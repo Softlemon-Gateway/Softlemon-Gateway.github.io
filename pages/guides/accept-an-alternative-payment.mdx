@@ -375,6 +375,9 @@ print(String(data: data, encoding: .utf8) ?? "")
       "provider": "skrill",
       "payment_method": "psc",
       "status": "pending_redirect",
+      "status_reason": null,
+      "provider_failure_code": null,
+      "provider_failure_reason": null,
       "amount": 2500,
       "amount_formatted": "25.00",
       "currency": "EUR",
@@ -429,6 +432,8 @@ Treat this landing as navigation only. It tells you which session the customer c
 ## Step 4: Confirm the outcome
 
 The reliable signal is the webhook on the linked transaction. When the provider confirms the payment the session becomes `paid` and its transaction becomes `captured`, which delivers `transaction.captured` to your [webhook endpoint](/guides/webhooks). A failed payment delivers `transaction.failed` and an abandoned or expired session delivers `transaction.cancelled`.
+
+A payment the provider fails after the redirect is final within seconds. You receive `transaction.failed` at once and the `reference` is free for a new attempt straight away. The session does not wait for its 15 minutes to run out. A payment the provider confirms after all still arrives as `transaction.captured` on the same transaction, so treat `captured` after `failed` as a successful payment.
 
 To resolve a waiting page or reconcile on demand, poll the session:
 
@@ -601,6 +606,9 @@ print(String(data: data, encoding: .utf8) ?? "")
       "provider": "skrill",
       "payment_method": "psc",
       "status": "paid",
+      "status_reason": null,
+      "provider_failure_code": null,
+      "provider_failure_reason": null,
       "amount": 2500,
       "amount_formatted": "25.00",
       "currency": "EUR",
@@ -620,6 +628,20 @@ print(String(data: data, encoding: .utf8) ?? "")
 ```
 
 Credit the customer only when the session is `paid` or the `transaction.captured` webhook arrives. The full session lifecycle (`created`, `pending_redirect`, `pending_provider`, `paid`, `failed`, `cancelled`, `chargeback`, `expired`) is documented in the [statuses reference](/guides/transaction-statuses).
+
+A session that did not complete says why. `status_reason` is a code, the same one the webhook carries. `provider_failure_code` and `provider_failure_reason` are the provider's own code and wording where it gave any. All three are `null` on a session that is still open or was paid. A failed session, other fields left out:
+
+```json
+{
+  "payment_session_id": "ps_01J8G2M7V5K3QX9T4R6WB8ND1H",
+  "status": "failed",
+  "status_reason": "provider_error",
+  "provider_failure_code": null,
+  "provider_failure_reason": "Invalid parameter"
+}
+```
+
+Branch on `status_reason` and show `provider_failure_reason` to your support team or the customer as it is. The codes are listed under [duplicate protection](/guides/duplicate-protection#the-paper-trail).
 
 ## Availability
 
@@ -830,7 +852,7 @@ Each row is a redirect method enabled for the account. `supported_countries` and
 |---|---|---|
 | 400 `ERR_PAYMENT_METHOD_NOT_ENABLED` | The method or currency is not enabled for the merchant. | Offer a different payment method or contact [support](/api-basics/support) about enablement. |
 | 400 `ERR_PAYMENT_METHOD_NOT_AVAILABLE_IN_COUNTRY` | The method is not available for `customer.country_code`. Checked before the provider is called; nothing is created. | Offer a different payment method for that country. See [Availability](#availability). |
-| 400 `ERR_PROVIDER_REJECTED` | The provider refused to open the payment for this customer (risk or availability rules, typically the customer's country or IP). `message` carries the provider's reason. The session and transaction are marked failed and the `reference` is released. | Make sure you send the real `customer.ip_address` and `customer.country_code`. Do not retry the same data blindly; offer another method. |
+| 400 `ERR_PROVIDER_REJECTED` | The provider refused to open the payment for this customer (risk or availability rules, typically the customer's country or IP). `message` carries the provider's reason. The session and transaction are marked failed and the `reference` is released. The transaction gets `status_reason` `provider_rejected` and the provider's wording is kept on the session as `provider_failure_reason`. | Make sure you send the real `customer.ip_address` and `customer.country_code`. Do not retry the same data blindly; offer another method. |
 | 409 `ERR_DUPLICATE` | A session or transaction with this `reference` already exists. | Fetch the existing session instead of retrying. See [duplicate protection](/guides/duplicate-protection). |
 | 422 `ERR_VALIDATION_FAILED` | A field failed validation. This includes any request carrying card, token, CVV or voucher data, and a `customer.ip_address` that is not a valid IP. | Fix the request. Card data never belongs in a redirect session. |
 | 429 `ERR_RATE_LIMITED` | Too many requests. | Back off and retry. See [rate limits](/api-basics/rate-limits). |

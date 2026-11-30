@@ -47,7 +47,7 @@ Hosted redirect payments create a [payment session](/guides/accept-an-alternativ
 | `pending_redirect` | The hosted page is ready. Send the customer to the `checkout_url`. | No | `init` |
 | `pending_provider` | The provider reported the payment as still in progress. The final outcome follows by notification. | No | `pending` |
 | `paid` | The provider confirmed the payment. The only successful terminal status. | Yes | `captured` |
-| `failed` | The payment failed at the provider. | Yes | `failed` |
+| `failed` | The payment failed at the provider. `status_reason` holds the code and `provider_failure_reason` the provider's wording. | Yes | `failed` |
 | `cancelled` | The customer cancelled at the provider. | Yes | `cancelled` |
 | `chargeback` | The provider reported a chargeback on the payment. | Yes | `chargeback` |
 | `expired` | The customer did not finish the hosted page before the session's `expires_at`. | Yes | `cancelled` |

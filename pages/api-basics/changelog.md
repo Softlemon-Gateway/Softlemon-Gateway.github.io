@@ -2,6 +2,13 @@
 
 Notable changes to the SoftLemon API and this documentation, newest first.
 
+## 2026-11-30
+
+- Every transaction webhook event carries `status_reason`: why the transaction failed or was cancelled, as a code such as `card_do_not_honor`, `provider_error` or `session_expired`. It is `null` on every other status. See the [webhooks reference](/guides/webhooks#payload).
+- A payment the provider fails after the redirect is reported at once on every alternative payment method. You receive `transaction.failed` within seconds and the `reference` is free for a new attempt straight away. Before, some of these left the session open until it expired after 15 minutes and ended in `transaction.cancelled` with `session_expired`.
+- New fields `status_reason`, `provider_failure_code` and `provider_failure_reason` on the payment session, and `provider_failure_code` and `provider_failure_reason` in the webhook events of alternative payments. `provider_failure_reason` is the provider's own wording, for display and support. New `status_reason` codes: `provider_error`, `provider_rejected` and `provider_declined`. See [Confirm the outcome](/guides/accept-an-alternative-payment#step-4-confirm-the-outcome).
+- A payment session the provider refuses at create now stores a code in the transaction's `status_reason` (for example `provider_rejected`), where it stored the provider's sentence before. The sentence is kept on the session as `provider_failure_reason`.
+
 ## 2026-11-05
 
 - New opt-in webhook event `card_verification.completed`: a signed server side notification when a 3D Secure verification started with `POST /api/v1/3ds/verify` reaches a final status, after a challenge and also for frictionless and failed verifications, so your server can create the sale without depending on the browser redirect to `auth_url`. Subscribe by listing it in the endpoint's `events` (an explicit list replaces the default set). The payload's `data.card_verification` carries `public_id`, `status`, `auth_type`, `amount`, `currency`, `version`, `eci` and `acquirer_provider`, never authentication values. Delivery history rows gain `card_verification_id`. Existing payloads and the default subscription are unchanged. See the [event catalogue](/guides/webhooks#event-catalogue) and [accept a payment](/guides/accept-a-payment#step-2-handle-the-challenge-when-the-issuer-requires-one).
