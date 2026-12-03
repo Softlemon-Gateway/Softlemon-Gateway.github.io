@@ -2,6 +2,10 @@
 
 Notable changes to the SoftLemon API and this documentation, newest first.
 
+## 2026-12-04
+
+- A refund sent too soon after the payment is now answered with HTTP 409 and the new `ERR_REFUND_TOO_EARLY` code instead of a generic `ERR_GATEWAY_ERROR`. Some acquirers do not accept a refund in the first minute after the payment. Nothing is created, the `Retry-After` header gives the number of seconds to wait and the same `Idempotency-Key` works on the retry. See the [refunds guide](/guides/refunds#good-to-know) and the [error catalogue](/api-basics/errors).
+
 ## 2026-12-03
 
 - The 3D Secure challenge page can now be shown inside an iframe for merchants that have it switched on. It is off by default. SoftLemon switches it on per merchant account, for sandbox and production separately. With it off nothing changes: `challenge_url` has to be opened as a full page redirect, as before. This also corrects the entry of 2026-10-08: a framed challenge did not load because the gateway blocked its own challenge page from being framed, not because of the bank's page. See [Showing the challenge inside an iframe](/guides/accept-a-payment#showing-the-challenge-inside-an-iframe).
