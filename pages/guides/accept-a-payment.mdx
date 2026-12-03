@@ -337,13 +337,25 @@ The immediate response is not always a full authentication. Read `status`, not j
 
 Some cards trigger a bank challenge instead (test with `4200000000000042`). In that case the response carries a `challenge_url` and no final status yet:
 
-1. Redirect the cardholder to `challenge_url` as a full page redirect, never inside an iframe. The bank runs its own verification there (a code, an app approval or similar). Bank pages do not complete inside a frame, so a framed challenge leaves the cardholder on a spinner and never returns them to you. If your checkout itself runs inside a frame, navigate the top window (`window.top.location`) rather than the frame.
+1. Redirect the cardholder to `challenge_url` as a full page redirect. The bank runs its own verification there (a code, an app approval or similar). By default the challenge page cannot be shown inside an iframe: the browser refuses to display it and the cardholder never comes back to you. If your checkout itself runs inside a frame, navigate the top window (`window.top.location`) rather than the frame. To keep the challenge inside your frame, see [Showing the challenge inside an iframe](#showing-the-challenge-inside-an-iframe).
 2. When the cardholder finishes, the gateway redirects them back to your `auth_url` with query parameters: `?card_verification_id={public_id}&status={outcome}`, where `card_verification_id` is the verification's `tds_...` public id and the outcome is one of the statuses in the table above (`full_auth`, `attempt`, `unavailable` or `failed`).
 3. On `full_auth` or `attempt`, use the `card_verification_id` value exactly like the `public_id` from the frictionless case, passed through unchanged. On `unavailable`, decide whether to charge without 3DS. On `failed`, show the customer a payment failure and let them try another card.
 
 Your return page should handle every outcome. Nothing has been charged at this point in either flow, and a sale that references a `failed` or unfinished verification is refused with HTTP 422.
 
 If your server needs the outcome without depending on the cardholder's browser coming back, subscribe your webhook endpoint to the opt-in `card_verification.completed` event (see [event subscriptions](/guides/webhooks#event-subscriptions)). It fires once for every final result, after a challenge and also for frictionless and failed verifications, carries the `public_id`, `status` and `auth_type`, and is signed like every other event. The redirect to `auth_url` still happens. The event can arrive before or after the redirect, and before the response to the verify call for a frictionless result, so correlate on `public_id` and create the sale from whichever signal reaches you first.
+
+### Showing the challenge inside an iframe
+
+The full page redirect is the default and works for every merchant. SoftLemon can also allow the challenge page inside an iframe for your merchant account. It is off until we switch it on. Sandbox and production are switched on separately. Ask your SoftLemon contact for it.
+
+Once it is on:
+
+- Load `challenge_url` as the `src` of an iframe on your checkout page. If you set a `sandbox` attribute on the frame, it has to allow forms, scripts and same origin, because the challenge page submits a form to the bank.
+- When the cardholder finishes, the gateway redirects the frame to your `auth_url` with the same query parameters as in the full page flow. Your `auth_url` page then loads inside the frame. It must allow being framed by your checkout page. It should also pass the outcome on to the parent page, for example with `window.parent.postMessage`.
+- A bank can still refuse to show its own page inside a frame. Keep the full page redirect as a fallback. Subscribe to `card_verification.completed` if your server should not depend on the frame coming back.
+
+Nothing else changes: the same `challenge_url`, the same statuses and the same sale call in Step 3. With the setting off, a framed `challenge_url` stays blocked.
 
 ## Step 3: Create the sale
 

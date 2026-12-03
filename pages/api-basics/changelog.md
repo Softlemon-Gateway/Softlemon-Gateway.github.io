@@ -2,6 +2,10 @@
 
 Notable changes to the SoftLemon API and this documentation, newest first.
 
+## 2026-12-03
+
+- The 3D Secure challenge page can now be shown inside an iframe for merchants that have it switched on. It is off by default. SoftLemon switches it on per merchant account, for sandbox and production separately. With it off nothing changes: `challenge_url` has to be opened as a full page redirect, as before. This also corrects the entry of 2026-10-08: a framed challenge did not load because the gateway blocked its own challenge page from being framed, not because of the bank's page. See [Showing the challenge inside an iframe](/guides/accept-a-payment#showing-the-challenge-inside-an-iframe).
+
 ## 2026-11-05
 
 - New opt-in webhook event `card_verification.completed`: a signed server side notification when a 3D Secure verification started with `POST /api/v1/3ds/verify` reaches a final status, after a challenge and also for frictionless and failed verifications, so your server can create the sale without depending on the browser redirect to `auth_url`. Subscribe by listing it in the endpoint's `events` (an explicit list replaces the default set). The payload's `data.card_verification` carries `public_id`, `status`, `auth_type`, `amount`, `currency`, `version`, `eci` and `acquirer_provider`, never authentication values. Delivery history rows gain `card_verification_id`. Existing payloads and the default subscription are unchanged. See the [event catalogue](/guides/webhooks#event-catalogue) and [accept a payment](/guides/accept-a-payment#step-2-handle-the-challenge-when-the-issuer-requires-one).
