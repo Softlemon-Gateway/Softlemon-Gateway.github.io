@@ -1,5 +1,6 @@
 import { DropdownCodeTabs } from "./src/CodeTabs.jsx";
 import { MdxCode } from "./src/MdxCode.jsx";
+import { MdxLink } from "./src/MdxLink.jsx";
 import { Mermaid } from "zudoku/mermaid";
 
 /** @type {import('zudoku').ZudokuConfig} */
@@ -10,6 +11,9 @@ const config = {
       CodeTabs: DropdownCodeTabs,
       // Untitled fences show their language ("JSON") instead of "Code".
       code: MdxCode,
+      // Links to the Postman collections and raw specs download the file
+      // instead of routing inside the app.
+      a: MdxLink,
       // Sequence diagrams on the customer journey pages, rendered client side.
       Mermaid,
     },
