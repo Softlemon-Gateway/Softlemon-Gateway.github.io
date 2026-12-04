@@ -2,12 +2,19 @@
 
 Notable changes to the SoftLemon API and this documentation, newest first.
 
-## 2026-11-30
+## 2026-12-04
 
-- Every transaction webhook event carries `status_reason`: why the transaction failed or was cancelled, as a code such as `card_do_not_honor`, `provider_error` or `session_expired`. It is `null` on every other status. See the [webhooks reference](/guides/webhooks#payload).
+- Card declines come back with a more specific code. Several issuer declines were answered as `ERR_CARD_DO_NOT_HONOR` although the issuer had given a reason. They are now answered as `ERR_CARD_INSUFFICIENT_FUNDS`, `ERR_CARD_FRAUD_SUSPECTED`, `ERR_NOT_PERMITTED_CARDHOLDER`, `ERR_INVALID_TRANSACTION`, `ERR_CARD_SECURITY_VIOLATION`, `ERR_CARD_NO_ACCOUNT`, `ERR_CARD_LIMIT_EXCEEDED` or `ERR_CARD_LOST_OR_STOLEN`, with the matching `message` and `status_reason`. `ERR_CARD_DO_NOT_HONOR` is still returned when the issuer gives no reason. No code is new and the HTTP status is still 400. If your integration treats `ERR_CARD_DO_NOT_HONOR` as the one code for a declined card, handle the other decline codes the same way. See [card and gateway declines](/api-basics/errors#card-and-gateway-declines).
+- A lost card is reported as `ERR_CARD_LOST_OR_STOLEN`, it was `ERR_CARD_INSUFFICIENT_FUNDS` before. A failure on the acquirer's side that is not a decline of the card is reported as `ERR_GATEWAY_ERROR`, it could read `ERR_CARD_FRAUD_SUSPECTED` or `ERR_CARD_LIMIT_EXCEEDED` before.
+- New reference: [decline reasons on the transaction](/api-basics/errors#decline-reasons-on-the-transaction) lists every `status_reason` value with its meaning and the error code that goes with it.
+- Every transaction webhook event carries `status_reason`: why the transaction failed or was cancelled, as a code such as `card_do_not_honor`, `provider_error` or `session_expired`. It is `null` on every other status. See the [webhooks reference](/guides/webhooks#payload) and the [list of reasons](/api-basics/errors#decline-reasons-on-the-transaction).
 - A payment the provider fails after the redirect is reported at once on every alternative payment method. You receive `transaction.failed` within seconds and the `reference` is free for a new attempt straight away. Before, some of these left the session open until it expired after 15 minutes and ended in `transaction.cancelled` with `session_expired`.
 - New fields `status_reason`, `provider_failure_code` and `provider_failure_reason` on the payment session, and `provider_failure_code` and `provider_failure_reason` in the webhook events of alternative payments. `provider_failure_reason` is the provider's own wording, for display and support. New `status_reason` codes: `provider_error`, `provider_rejected` and `provider_declined`. See [Confirm the outcome](/guides/accept-an-alternative-payment#step-4-confirm-the-outcome).
 - A payment session the provider refuses at create now stores a code in the transaction's `status_reason` (for example `provider_rejected`), where it stored the provider's sentence before. The sentence is kept on the session as `provider_failure_reason`.
+
+## 2026-12-03
+
+- The 3D Secure challenge page can now be shown inside an iframe for merchants that have it switched on. It is off by default. SoftLemon switches it on per merchant account, for sandbox and production separately. With it off nothing changes: `challenge_url` has to be opened as a full page redirect, as before. This also corrects the entry of 2026-10-08: a framed challenge did not load because the gateway blocked its own challenge page from being framed, not because of the bank's page. See [Showing the challenge inside an iframe](/guides/accept-a-payment#showing-the-challenge-inside-an-iframe).
 
 ## 2026-11-05
 

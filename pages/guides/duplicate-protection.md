@@ -99,7 +99,7 @@ The `status_reason` field explains why a row was cancelled without reaching the 
 | `provider_rejected` | The provider blocked the payment, when the session was created or afterwards |
 | `provider_error` | The payment failed on the provider's side after it was created |
 | `provider_declined` | The provider declined the payment |
-| `card_insufficient_funds`, `card_do_not_honor`, `expired_card`, `3ds_required`, ... | The acquirer refused the operation; the error code you received at the time, in snake case without the `ERR_` prefix |
+| `card_insufficient_funds`, `card_do_not_honor`, `expired_card`, `3ds_required`, ... | The acquirer refused the operation. The value is the error code you received at the time, in snake case without the `ERR_` prefix. The [errors page](/api-basics/errors#decline-reasons-on-the-transaction) lists every value and what it means. |
 | `gateway_error` | The acquirer could not be reached or answered unexpectedly |
 
 ### Not to be confused with the decline cooldown
