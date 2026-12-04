@@ -7,8 +7,9 @@
     "node": ">=20"
   },
   "scripts": {
+    "predev": "node scripts/generate-postman.mjs",
     "dev": "zudoku dev",
-    "prebuild": "node scripts/check-placeholders.mjs && rm -rf public/specs && cp -R specs public/specs",
+    "prebuild": "node scripts/check-placeholders.mjs && rm -rf public/specs && cp -R specs public/specs && node scripts/generate-postman.mjs",
     "build": "zudoku build",
     "postbuild": "node scripts/strip-preconnect.mjs",
     "preview": "zudoku preview",

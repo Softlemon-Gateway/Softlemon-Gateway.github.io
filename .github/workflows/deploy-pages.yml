@@ -81,7 +81,7 @@ jobs:
           # ten minutes, so poll instead of checking once. Every path below is
           # produced by the build and none exists in the raw branch, so a 200
           # on all of them proves this workflow's artifact is what is live.
-          paths="/ /merchant/ /partner/ /guides/webhooks /merchant.html /specs/merchant/openapi.yaml"
+          paths="/ /merchant/ /partner/ /guides/webhooks /merchant.html /specs/merchant/openapi.yaml /collections/softlemon-merchant-api.postman_collection.json"
           deadline=$((SECONDS + 720))
           while :; do
             failed=""
