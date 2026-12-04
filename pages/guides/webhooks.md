@@ -99,6 +99,7 @@ A completed sale:
             "related_trans_id": null,
             "transaction_type": "sale",
             "status": "success",
+            "status_reason": null,
             "payment_method": "card",
             "amount": 5000,
             "currency": "EUR",
@@ -130,6 +131,7 @@ A partial refund (child transaction plus parent summary):
             "related_trans_id": 123456,
             "transaction_type": "refund",
             "status": "refunded",
+            "status_reason": null,
             "payment_method": "card",
             "amount": 2000,
             "currency": "EUR",
@@ -147,6 +149,42 @@ A partial refund (child transaction plus parent summary):
             "amount": 5000,
             "captured_amount": 5000,
             "refunded_amount": 2000
+        }
+    }
+}
+```
+
+A failed alternative payment:
+
+```json
+{
+    "id": "evt_01k2m4t7q9x3v5b8n1c6z0d2fg",
+    "type": "transaction.failed",
+    "created_at": "2026-08-08T10:30:09Z",
+    "api_version": "2026-08-01",
+    "data": {
+        "transaction": {
+            "id": 4530,
+            "public_id": "txn_01k2m4sy5h8r2w7j9p3q6t1v0a",
+            "merchant_trans_id": "DEP-2051",
+            "related_trans_id": null,
+            "transaction_type": "sale",
+            "status": "failed",
+            "status_reason": "provider_error",
+            "payment_method": "psc",
+            "amount": 2500,
+            "currency": "EUR",
+            "acquirer_provider": "paycent",
+            "acquirer_trans_id": "7d1c2a9e-5b34-4f0a-9c1d-2e6f8a7b3c40",
+            "acquirer_auth_code": null,
+            "description": null,
+            "created_at": "2026-08-08T10:30:00Z",
+            "updated_at": "2026-08-08T10:30:09Z",
+            "payment_session_id": "ps_01j8g2m7v5k3qx9t4r6wb8nd1h",
+            "provider_transaction_id": "7d1c2a9e-5b34-4f0a-9c1d-2e6f8a7b3c40",
+            "provider_failure_code": null,
+            "provider_failure_reason": "Invalid parameter",
+            "refunded_amount": 0
         }
     }
 }
@@ -188,6 +226,9 @@ Field notes:
 | `data.transaction.payment_method` | Always present: `card` for card payments, otherwise the alternative payment method code (`psc`, ...). |
 | `data.transaction.payment_session_id` | Present on redirect/APM transactions: the `ps_*` payment session public id, for reconciling against the payment sessions API. |
 | `data.transaction.provider_transaction_id` | Present on redirect/APM transactions: the provider's own transaction id. |
+| `data.transaction.status_reason` | Always present. Why the transaction failed or was cancelled, as a snake case code: `card_do_not_honor`, `provider_error`, `provider_rejected`, `provider_declined`, `session_expired`, `risk_rejected`, ... It is `null` on every event whose status is not `failed` or `cancelled` and when there is no reason. The list grows, so treat a code you do not know as a generic failure. Every code and its meaning is listed under [decline reasons on the transaction](/api-basics/errors#decline-reasons-on-the-transaction). |
+| `data.transaction.provider_failure_code` | Present on redirect/APM transactions: the provider's own failure code when it sent one, otherwise `null`. |
+| `data.transaction.provider_failure_reason` | Present on redirect/APM transactions: the provider's own wording for the failure (for example `Invalid parameter` or `The transaction has been blocked`), otherwise `null`. Free text for display and support, at most 255 characters. Branch on `status_reason`, not on this text. |
 | `data.transaction.merchant_trans_id` | The merchant's own reference. Shared by captures, refunds and voids of the same payment. It is not unique on its own. |
 | `data.transaction.captured_amount` | Present only on authorization rows (`transaction_type: "auth"`). |
 | `data.transaction.refunded_amount` | Present only on `sale` and `capture` rows. |
