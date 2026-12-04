@@ -633,5 +633,6 @@ The parent's `refunded_amount` field reports the cumulative refunds in minor uni
 
 - Amounts in refund requests are major units (`5.00`), while responses and webhooks report minor units (`500`).
 - Refund rows sharing the parent's reference is expected and correct. It is not a duplicate. See the [duplicate protection guide](/guides/duplicate-protection).
+- A refund sent in the first minute after the payment can come back as HTTP 409 with `ERR_REFUND_TOO_EARLY`. Some acquirers do not accept a refund that early. Nothing is created, so wait for the number of seconds in the `Retry-After` header and send the same request again.
 - A fully refunded payment is terminal. Refunding a different payment for the same customer is a new operation on that payment's own transaction id.
 - A replayed request answers with the response stored at first execution and an `Idempotency-Replayed: true` header. Reusing a key with a different body returns HTTP 409 with `ERR_IDEMPOTENCY_CONFLICT`, so generate a fresh key per refund.

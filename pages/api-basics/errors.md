@@ -35,7 +35,7 @@ Validation failures also include an `errors` object with per-field messages:
 | `401` | The API key is missing or not recognised. |
 | `403` | The API key is valid but not allowed to do this. Inactive accounts and partner-only endpoints respond with 403. |
 | `404` | The resource does not exist or is not visible to your key. |
-| `409` | An active transaction already uses this `reference` or an `Idempotency-Key` collided with an earlier request. See the [duplicate protection guide](/guides/duplicate-protection) and [conventions](/api-basics/conventions). |
+| `409` | An active transaction already uses this `reference`, an `Idempotency-Key` collided with an earlier request or a refund was sent too soon after the payment. See the [duplicate protection guide](/guides/duplicate-protection) and [conventions](/api-basics/conventions). |
 | `422` | Request validation failed. The `errors` object lists each offending field. |
 | `429` | Rate limit exceeded. See [rate limits](/api-basics/rate-limits). |
 | `500` | Unexpected server error. Safe to retry with backoff. |
@@ -53,6 +53,7 @@ Validation failures also include an `errors` object with per-field messages:
 | `ERR_DUPLICATE` | 409 | An active transaction already uses this `reference`. | Treat as confirmation the original request went through. Look up `data.transaction_id`. See the [duplicate protection guide](/guides/duplicate-protection). |
 | `ERR_IDEMPOTENCY_CONFLICT` | 409 | The `Idempotency-Key` was already used with a different request. | Do not resubmit as is. Generate a fresh key for each new request and reuse a key only for exact retries. See [conventions](/api-basics/conventions). |
 | `ERR_IDEMPOTENT_REQUEST_IN_PROGRESS` | 409 | The original request with this `Idempotency-Key` is still processing. | Wait a moment and retry with the same key. The retry returns the stored response once the original finishes. |
+| `ERR_REFUND_TOO_EARLY` | 409 | The payment was taken a moment ago and its acquirer does not accept a refund yet. Nothing was created and no refund was sent. | Wait for the number of seconds in the `Retry-After` header, then send the refund again. The same `Idempotency-Key` works. See the [refunds guide](/guides/refunds). |
 | `ERR_RISK_REJECTED` | 400 | Risk rules blocked the transaction. It was cancelled and the reference released. | The reference can be reused. Review the rejection with SoftLemon support if it looks wrong. |
 | `ERR_DO_NOT_RETRY` | 400 | A previous decline marked these payment details as not retryable. | Do not resubmit the same details. Ask the customer for a different payment method. |
 | `ERR_UNEXPECTED` | 500 | An unexpected server error occurred. | Retry with exponential backoff. Contact support if it persists. |
@@ -66,7 +67,7 @@ The code says what the issuer or the acquirer answered. `ERR_CARD_DO_NOT_HONOR` 
 | Code | Meaning | How to handle |
 |---|---|---|
 | `ERR_TXN_FAILED` | The transaction failed at the acquirer without a more specific reason. | Inspect `message` for detail. Offer the customer another payment attempt. |
-| `ERR_GATEWAY_ERROR` | Unexpected gateway error upstream. | Usually transient. Retry after a short wait. |
+| `ERR_GATEWAY_ERROR` | Unexpected gateway error upstream. | Usually transient. Retry after a short wait with a new `Idempotency-Key`, because a 400 answer is stored against the key and replayed. |
 | `ERR_ADAPTER_EXCEPTION` | The payment provider integration raised an unexpected error. | Retry once. Contact support if it repeats. |
 | `ERR_ADAPTER_INVALID_AMOUNT` | The amount was rejected as invalid. | Check the amount is positive, within your limits and correctly formatted in major units. |
 | `ERR_INVALID_CURRENCY` | The currency was rejected for this transaction. | Check the currency is enabled for your account. |
