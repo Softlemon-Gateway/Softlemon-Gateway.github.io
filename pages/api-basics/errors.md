@@ -61,6 +61,8 @@ Validation failures also include an `errors` object with per-field messages:
 
 All decline codes are returned with HTTP 400 from the transaction endpoints. The transaction did not succeed and no funds moved.
 
+The code says what the issuer or the acquirer answered. `ERR_CARD_DO_NOT_HONOR` is returned only when the issuer gave no reason, so handle every code in this table as a declined payment and use the specific ones to tell the customer what to do next.
+
 | Code | Meaning | How to handle |
 |---|---|---|
 | `ERR_TXN_FAILED` | The transaction failed at the acquirer without a more specific reason. | Inspect `message` for detail. Offer the customer another payment attempt. |
@@ -70,17 +72,17 @@ All decline codes are returned with HTTP 400 from the transaction endpoints. The
 | `ERR_INVALID_CURRENCY` | The currency was rejected for this transaction. | Check the currency is enabled for your account. |
 | `ERR_INVALID_ACCOUNT_NUMBER` | The card number is invalid. | Ask the customer to re-enter the card number. |
 | `ERR_INVALID_CARD_TOKEN` | The card token or vault token is not recognised. | Obtain a fresh token or collect full card details again. |
-| `ERR_INVALID_TRANSACTION` | The issuer considers the transaction invalid. | Ask the customer to contact their bank or use another card. |
+| `ERR_INVALID_TRANSACTION` | The issuer does not allow this kind of transaction on the card, or marked the transaction as invalid. | Ask the customer to contact their bank or use another card. |
 | `ERR_EXPIRED_CARD` | The card is expired. | Ask the customer for a different card. |
 | `ERR_CARD_EXPIRATION_INVALID` | The expiry date is invalid. | Ask the customer to re-enter the expiry date. |
-| `ERR_CARD_NO_ACCOUNT` | No account exists behind this card. | Ask the customer for a different card. |
-| `ERR_CARD_DO_NOT_HONOR` | The issuer declined without a reason (do not honor). | Ask the customer to contact their bank or use another card. |
+| `ERR_CARD_NO_ACCOUNT` | The account behind the card is closed or not known to the issuer. | Ask the customer for a different card. |
+| `ERR_CARD_DO_NOT_HONOR` | The issuer declined and gave no reason (do not honor). | Ask the customer to contact their bank or use another card. |
 | `ERR_CARD_INSUFFICIENT_FUNDS` | Insufficient funds on the card. | Ask the customer to use another card or add funds. |
-| `ERR_CARD_LIMIT_EXCEEDED` | The transaction exceeds the card limit. | Suggest a smaller amount or another card. |
-| `ERR_CARD_FRAUD_SUSPECTED` | Declined for suspected fraud. | Do not retry. The customer should contact their bank. |
-| `ERR_CARD_LOST_OR_STOLEN` | The card is reported lost or stolen. | Do not retry. The customer should contact their bank. |
-| `ERR_NOT_PERMITTED_CARDHOLDER` | The transaction is not permitted for this cardholder. | Ask the customer to contact their bank or use another card. |
-| `ERR_CARD_SECURITY_VIOLATION` | The issuer flagged a security violation. | Ask the customer to contact their bank. |
+| `ERR_CARD_LIMIT_EXCEEDED` | The amount is over the card's credit or limit, or the card has reached the number of transactions it allows. | Suggest a smaller amount or another card. |
+| `ERR_CARD_FRAUD_SUSPECTED` | The issuer or the acquirer's risk checks suspect fraud or manipulation, or the card is on a block list. | Do not retry. The customer should contact their bank. |
+| `ERR_CARD_LOST_OR_STOLEN` | The card is reported lost or stolen, or the issuer asked for it to be kept. | Do not retry. The customer should contact their bank. |
+| `ERR_NOT_PERMITTED_CARDHOLDER` | The card or the account is blocked or restricted, by the issuer or by the cardholder. | Ask the customer to contact their bank or use another card. |
+| `ERR_CARD_SECURITY_VIOLATION` | The security code (CVV) or the PIN was wrong or missing, or too many wrong attempts were made. | Ask the customer to check the card's security code, or to contact their bank. |
 | `ERR_CARD_ISSUER_UNAVAILABLE` | The card issuer is temporarily unavailable. | Retry after several seconds. Spacing retries prevents load on the card network. |
 | `ERR_CARD_SYSTEM_ERROR` | Card provider system error. | Usually transient. Retry after a short wait. |
 | `ERR_PAYMENT_METHOD_NOT_ENABLED` | The payment method is not enabled for this merchant, or the currency is not enabled for it. | Contact SoftLemon to enable the method on your account. |
@@ -103,3 +105,60 @@ All returned with HTTP 400. See the [accept a payment guide](/guides/accept-a-pa
 | `ERR_3DS_TIMEOUT` | The customer did not complete authentication in time. | Start a new verification and let the customer try again. |
 | `ERR_3DS_NOT_SUPPORTED` | 3D Secure is not supported for this transaction. | Ask the customer for a different card. |
 | `ERR_3DS_TECHNICAL_ERROR` | A technical error occurred during authentication. | Usually transient. Start a new verification. |
+
+## Decline reasons on the transaction
+
+A transaction that failed or was cancelled keeps the reason in `status_reason`. It is returned on the transaction resource, so it reads the same on `GET /api/v1/transactions/{id}/status`, in the dashboard and in the transaction export. It is `null` on a transaction that did not fail.
+
+For a payment the acquirer refused, the reason is the error code you received at the time, in snake case without the `ERR_` prefix. The list grows, so treat a value you do not know as a generic failure.
+
+### Set by SoftLemon before the acquirer is called
+
+| `status_reason` | Meaning | Error code at the time |
+|---|---|---|
+| `duplicate` | A second attempt on a `reference` that is already in use. See [duplicate protection](/guides/duplicate-protection). | `ERR_DUPLICATE` |
+| `risk_rejected` | A risk rule blocked the payment. | `ERR_RISK_REJECTED` |
+| `do_not_retry` | The decline cooldown blocked a retry of a declined card with the same amount and currency. | `ERR_DO_NOT_RETRY` |
+| `session_expired` | A redirect payment session expired before the provider confirmed the payment. | None. The session expires in the background. |
+
+### Card declines
+
+| `status_reason` | Meaning | Error code at the time |
+|---|---|---|
+| `card_do_not_honor` | The issuer declined and gave no reason. | `ERR_CARD_DO_NOT_HONOR` |
+| `card_insufficient_funds` | Not enough funds on the card. | `ERR_CARD_INSUFFICIENT_FUNDS` |
+| `card_limit_exceeded` | Over the card's credit or limit, or over the number of transactions the card allows. | `ERR_CARD_LIMIT_EXCEEDED` |
+| `card_fraud_suspected` | The issuer or the acquirer's risk checks suspect fraud or manipulation, or the card is on a block list. | `ERR_CARD_FRAUD_SUSPECTED` |
+| `card_lost_or_stolen` | The card is reported lost or stolen. | `ERR_CARD_LOST_OR_STOLEN` |
+| `card_security_violation` | Wrong or missing security code (CVV) or PIN, or too many wrong attempts. | `ERR_CARD_SECURITY_VIOLATION` |
+| `not_permitted_cardholder` | The card or the account is blocked or restricted. | `ERR_NOT_PERMITTED_CARDHOLDER` |
+| `card_no_account` | The account behind the card is closed or not known to the issuer. | `ERR_CARD_NO_ACCOUNT` |
+| `expired_card` | The card is expired. | `ERR_EXPIRED_CARD` |
+| `card_expiration_invalid` | The expiry date sent does not match the card. | `ERR_CARD_EXPIRATION_INVALID` |
+| `invalid_account_number` | The card number is not valid. | `ERR_INVALID_ACCOUNT_NUMBER` |
+| `invalid_card_token` | The card token is not recognised. | `ERR_INVALID_CARD_TOKEN` |
+| `invalid_transaction` | The issuer does not allow this kind of transaction on the card. | `ERR_INVALID_TRANSACTION` |
+| `invalid_amount` | The amount was rejected. | `ERR_ADAPTER_INVALID_AMOUNT` |
+| `invalid_currency` | The currency was rejected. | `ERR_INVALID_CURRENCY` |
+| `card_issuer_unavailable` | The issuer could not be reached. | `ERR_CARD_ISSUER_UNAVAILABLE` |
+| `card_system_error` | A system error at the card provider. | `ERR_CARD_SYSTEM_ERROR` |
+| `txn_failed` | The acquirer failed the transaction and gave no more specific reason. | `ERR_TXN_FAILED` |
+
+### 3D Secure
+
+| `status_reason` | Meaning | Error code at the time |
+|---|---|---|
+| `3ds_required` | The payment was sent without authentication and the issuer requires it. | `ERR_3DS_REQUIRED` |
+| `3ds_failed` | 3D Secure authentication failed for this payment. | `ERR_3DS_FAILED` |
+| `3ds_not_enrolled` | The card is not enrolled in 3D Secure. | `ERR_3DS_NOT_ENROLLED` |
+| `3ds_timeout` | The authentication was not completed in time. | `ERR_3DS_TIMEOUT` |
+| `3ds_not_supported` | 3D Secure is not supported for this transaction. | `ERR_3DS_NOT_SUPPORTED` |
+| `3ds_technical_error` | A technical error during authentication. | `ERR_3DS_TECHNICAL_ERROR` |
+
+### Not a decline of the card
+
+| `status_reason` | Meaning | Error code at the time |
+|---|---|---|
+| `gateway_error` | The acquirer could not be reached, answered unexpectedly or could not process the request. The card itself was not declined. | `ERR_GATEWAY_ERROR` |
+| `adapter_exception` | The connection to the acquirer raised an unexpected error. | `ERR_ADAPTER_EXCEPTION` |
+| `validation_failed` | The acquirer rejected a field of the request, for example a card holder name that is too short or too long. | `ERR_VALIDATION_FAILED` |
