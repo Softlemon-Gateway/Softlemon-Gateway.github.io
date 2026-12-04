@@ -96,7 +96,7 @@ The `status_reason` field explains why a row was cancelled without reaching the 
 | `risk_rejected` | Blocked by a transaction rule (`ERR_RISK_REJECTED`) |
 | `do_not_retry` | Blocked by the decline cooldown (`ERR_DO_NOT_RETRY`) |
 | `session_expired` | Redirect session expired before the provider confirmed |
-| `card_insufficient_funds`, `card_do_not_honor`, `expired_card`, `3ds_required`, ... | The acquirer refused the operation; the error code you received at the time, in snake case without the `ERR_` prefix |
+| `card_insufficient_funds`, `card_do_not_honor`, `expired_card`, `3ds_required`, ... | The acquirer refused the operation. The value is the error code you received at the time, in snake case without the `ERR_` prefix. The [errors page](/api-basics/errors#decline-reasons-on-the-transaction) lists every value and what it means. |
 | `gateway_error` | The acquirer could not be reached or answered unexpectedly |
 
 ### Not to be confused with the decline cooldown
